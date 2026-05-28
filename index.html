@@ -1,0 +1,1341 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Smart Task Planner | مخطط المهام الذكي</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800&family=Tajawal:wght@300;400;500;700&family=DM+Sans:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      colors: {
+        indigo: {
+          950: '#1e1b4b'
+        }
+      }
+    }
+  }
+}
+</script>
+<style>
+  :root {
+    --font-en: 'DM Sans', sans-serif;
+    --font-ar: 'Cairo', sans-serif;
+    --accent: #6366f1;
+    --accent2: #818cf8;
+    --bg: #0f0e1a;
+    --surface: #16152b;
+    --surface2: #1e1d35;
+    --border: rgba(99,102,241,0.18);
+    --text: #e2e1f0;
+    --muted: #7b79a0;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-en);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  body.ar { font-family: var(--font-ar); }
+
+  /* Background mesh */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 80% 50% at 20% 10%, rgba(99,102,241,0.12) 0%, transparent 60%),
+      radial-gradient(ellipse 60% 40% at 80% 80%, rgba(129,140,248,0.08) 0%, transparent 60%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .glass {
+    background: rgba(22,21,43,0.85);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+  }
+  .glass2 {
+    background: rgba(30,29,53,0.7);
+    border: 1px solid var(--border);
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--accent); border-radius: 99px; }
+
+  /* Section accordion */
+  .section-header {
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.2s;
+  }
+  .section-header:hover { background: rgba(99,102,241,0.07); }
+  .section-body {
+    overflow: hidden;
+    transition: max-height 0.4s cubic-bezier(0.4,0,0.2,1), opacity 0.3s;
+    max-height: 0;
+    opacity: 0;
+  }
+  .section-body.open { max-height: 9999px; opacity: 1; }
+  .chevron { transition: transform 0.3s; }
+  .chevron.open { transform: rotate(180deg); }
+
+  /* Step number */
+  .step-badge {
+    width: 32px; height: 32px;
+    background: linear-gradient(135deg, #6366f1, #818cf8);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 13px;
+    flex-shrink: 0;
+    box-shadow: 0 0 0 4px rgba(99,102,241,0.15);
+  }
+  .step-badge.done {
+    background: linear-gradient(135deg, #10b981, #34d399);
+    box-shadow: 0 0 0 4px rgba(16,185,129,0.15);
+  }
+
+  /* Input styles */
+  input, select, textarea {
+    background: rgba(15,14,26,0.8);
+    border: 1px solid rgba(99,102,241,0.25);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 14px;
+    width: 100%;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    font-family: inherit;
+  }
+  input:focus, select:focus, textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(99,102,241,0.15);
+  }
+  input[type="checkbox"] {
+    width: 18px; height: 18px;
+    cursor: pointer;
+    accent-color: var(--accent);
+  }
+  select option { background: #1e1d35; }
+  label { font-size: 12px; color: var(--muted); font-weight: 500; display: block; margin-bottom: 4px; }
+
+  /* Button */
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 9px 18px;
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.2s;
+    border: none;
+    font-family: inherit;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, #6366f1, #818cf8);
+    color: #fff;
+    box-shadow: 0 4px 14px rgba(99,102,241,0.3);
+  }
+  .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(99,102,241,0.45); }
+  .btn-secondary {
+    background: rgba(99,102,241,0.12);
+    color: var(--accent2);
+    border: 1px solid rgba(99,102,241,0.25);
+  }
+  .btn-secondary:hover { background: rgba(99,102,241,0.2); }
+  .btn-danger {
+    background: rgba(239,68,68,0.12);
+    color: #f87171;
+    border: 1px solid rgba(239,68,68,0.2);
+  }
+  .btn-danger:hover { background: rgba(239,68,68,0.2); }
+  .btn-success {
+    background: linear-gradient(135deg, #059669, #10b981);
+    color: #fff;
+    box-shadow: 0 4px 14px rgba(16,185,129,0.3);
+  }
+  .btn-success:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(16,185,129,0.4); }
+
+  /* Tag chips */
+  .chip {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 3px 10px;
+    border-radius: 99px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .chip-blue { background: rgba(99,102,241,0.15); color: var(--accent2); border: 1px solid rgba(99,102,241,0.25); }
+  .chip-green { background: rgba(16,185,129,0.12); color: #34d399; border: 1px solid rgba(16,185,129,0.2); }
+  .chip-orange { background: rgba(245,158,11,0.12); color: #fbbf24; border: 1px solid rgba(245,158,11,0.2); }
+  .chip-red { background: rgba(239,68,68,0.12); color: #f87171; border: 1px solid rgba(239,68,68,0.2); }
+
+  /* Schedule table */
+  .schedule-table { width: 100%; border-collapse: separate; border-spacing: 0; }
+  .schedule-table thead th {
+    background: rgba(99,102,241,0.12);
+    padding: 10px 14px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--accent2);
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  .schedule-table tbody tr {
+    transition: background 0.15s;
+    border-bottom: 1px solid rgba(99,102,241,0.08);
+  }
+  .schedule-table tbody tr:hover { background: rgba(99,102,241,0.05); }
+  .schedule-table tbody td {
+    padding: 10px 14px;
+    font-size: 13px;
+    vertical-align: middle;
+  }
+  .schedule-table tbody tr.completed td { opacity: 0.45; }
+  .schedule-table tbody tr.urgent-row td:first-child { border-left: 3px solid #f87171; }
+
+  /* Progress bar */
+  .progress-track {
+    height: 8px;
+    background: rgba(99,102,241,0.15);
+    border-radius: 99px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    border-radius: 99px;
+    background: linear-gradient(90deg, #6366f1, #818cf8);
+    transition: width 0.6s cubic-bezier(0.4,0,0.2,1);
+  }
+
+  /* Lang toggle */
+  #langToggle {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    z-index: 9999;
+    background: linear-gradient(135deg, #6366f1, #4f46e5);
+    color: #fff;
+    border: none;
+    border-radius: 99px;
+    padding: 8px 16px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(99,102,241,0.4);
+    transition: all 0.2s;
+    font-family: 'Cairo', sans-serif;
+  }
+  #langToggle:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(99,102,241,0.55); }
+  html[dir="rtl"] #langToggle { right: auto; left: 20px; }
+
+  /* Divider */
+  .divider { height: 1px; background: var(--border); }
+
+  /* Timeline connector */
+  .timeline-line {
+    width: 2px;
+    background: linear-gradient(to bottom, rgba(99,102,241,0.4), rgba(99,102,241,0.05));
+    position: absolute;
+    top: 40px;
+    bottom: -20px;
+    left: 15px;
+  }
+  html[dir="rtl"] .timeline-line { left: auto; right: 15px; }
+
+  /* Score ring */
+  .score-ring {
+    width: 90px; height: 90px;
+    border-radius: 50%;
+    background: conic-gradient(#6366f1 0%, rgba(99,102,241,0.15) 0%);
+    display: flex; align-items: center; justify-content: center;
+    position: relative;
+    flex-shrink: 0;
+    transition: background 0.6s;
+  }
+  .score-ring::before {
+    content: '';
+    position: absolute;
+    inset: 8px;
+    background: var(--surface);
+    border-radius: 50%;
+  }
+  .score-ring span { position: relative; z-index: 1; font-size: 22px; font-weight: 800; color: var(--accent2); }
+
+  /* Time range row */
+  .time-range-row { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; }
+  .time-range-sep { color: var(--muted); font-size: 12px; text-align: center; }
+
+  /* Notification toast */
+  #toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(100px);
+    background: linear-gradient(135deg, #1e1d35, #16152b);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 20px;
+    font-size: 13px;
+    font-weight: 500;
+    z-index: 9998;
+    transition: transform 0.35s cubic-bezier(0.34,1.56,0.64,1);
+    max-width: 320px;
+    text-align: center;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.4);
+  }
+  #toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* Edit modal */
+  #editModal {
+    position: fixed; inset: 0;
+    background: rgba(10,9,20,0.75);
+    backdrop-filter: blur(4px);
+    z-index: 9990;
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.25s;
+  }
+  #editModal.open { opacity: 1; pointer-events: all; }
+  #editModalBox {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px;
+    width: 90%; max-width: 420px;
+    transform: scale(0.95);
+    transition: transform 0.25s;
+  }
+  #editModal.open #editModalBox { transform: scale(1); }
+
+  .fade-in { animation: fadeIn 0.4s both; }
+  @keyframes fadeIn { from { opacity:0; transform: translateY(10px); } to { opacity:1; transform: translateY(0); } }
+
+  @media (max-width: 640px) {
+    .schedule-table thead th, .schedule-table tbody td { padding: 8px 8px; font-size: 11px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Language Toggle -->
+<button id="langToggle" onclick="toggleLang()">العربية</button>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<!-- Edit Modal -->
+<div id="editModal">
+  <div id="editModalBox">
+    <h3 class="text-base font-bold mb-4" id="editModalTitle">Edit Task Slot</h3>
+    <div class="space-y-3" id="editModalFields"></div>
+    <div class="flex gap-2 mt-5">
+      <button class="btn btn-primary flex-1" onclick="saveEdit()" id="editSaveBtn">Save</button>
+      <button class="btn btn-secondary" onclick="closeEditModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- Main Layout -->
+<div class="relative z-10 min-h-screen">
+
+  <!-- Header -->
+  <header class="glass border-b border-indigo-500/20 sticky top-0 z-50">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex items-center gap-3">
+      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-indigo-700 flex items-center justify-center flex-shrink-0">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
+      </div>
+      <div>
+        <h1 class="text-sm font-bold leading-tight" data-en="Smart Task Planner" data-ar="مخطط المهام الذكي">Smart Task Planner</h1>
+        <p class="text-xs text-indigo-300/60" data-en="Intelligent scheduling & productivity" data-ar="جدولة ذكية وإنتاجية عالية">Intelligent scheduling & productivity</p>
+      </div>
+      <div class="ms-auto flex items-center gap-2" id="headerStats">
+        <div class="glass2 rounded-lg px-3 py-1.5 text-center hidden" id="hdrTaskCount">
+          <div class="text-xs font-bold text-indigo-300" id="hdrTaskCountNum">0</div>
+          <div class="text-[10px] text-indigo-400/50" data-en="Tasks" data-ar="مهام">Tasks</div>
+        </div>
+        <div class="glass2 rounded-lg px-3 py-1.5 text-center hidden" id="hdrProgress">
+          <div class="text-xs font-bold text-emerald-400" id="hdrProgressPct">0%</div>
+          <div class="text-[10px] text-indigo-400/50" data-en="Done" data-ar="مكتمل">Done</div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-4 py-6 space-y-3">
+
+    <!-- ===== SECTION 1: Task Registry ===== -->
+    <div class="glass rounded-2xl overflow-hidden">
+      <div class="section-header flex items-center gap-3 px-5 py-4" onclick="toggleSection('s1')">
+        <div class="step-badge" id="badge1">1</div>
+        <div class="flex-1">
+          <div class="font-bold text-sm" data-en="Task Registry" data-ar="سجل المهام">Task Registry</div>
+          <div class="text-xs text-indigo-300/50" data-en="Add deadline & recurring tasks" data-ar="أضف المهام ذات المواعيد النهائية والمتكررة">Add deadline & recurring tasks</div>
+        </div>
+        <svg class="chevron w-4 h-4 text-indigo-400/60" id="chevron-s1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+      </div>
+      <div class="section-body" id="s1">
+        <div class="px-5 pb-5 space-y-4">
+
+          <!-- Task Type Toggle -->
+          <div class="flex gap-2">
+            <button class="btn btn-primary text-xs" id="btnDeadline" onclick="switchTaskMode('deadline')" data-en="📅 Deadline Task" data-ar="📅 مهمة بموعد نهائي">📅 Deadline Task</button>
+            <button class="btn btn-secondary text-xs" id="btnRecurring" onclick="switchTaskMode('recurring')" data-en="🔁 Recurring Task" data-ar="🔁 مهمة متكررة">🔁 Recurring Task</button>
+          </div>
+
+          <!-- Deadline Form -->
+          <div id="formDeadline" class="glass2 rounded-xl p-4 space-y-3">
+            <div class="grid grid-cols-2 gap-3">
+              <div class="col-span-2">
+                <label data-en="Task Name" data-ar="اسم المهمة">Task Name</label>
+                <input type="text" id="dlName" placeholder="e.g. Project Report"/>
+              </div>
+              <div>
+                <label data-en="Total Hours Required" data-ar="إجمالي الساعات المطلوبة">Total Hours Required</label>
+                <input type="number" id="dlHours" min="0.5" step="0.5" placeholder="8"/>
+              </div>
+              <div>
+                <label data-en="Start Date" data-ar="تاريخ البداية">Start Date</label>
+                <input type="date" id="dlStart"/>
+              </div>
+              <div>
+                <label data-en="Deadline" data-ar="الموعد النهائي">Deadline</label>
+                <input type="date" id="dlDeadline"/>
+              </div>
+              <div>
+                <label data-en="Target Completion (optional)" data-ar="هدف الإنجاز (اختياري)">Target Completion (optional)</label>
+                <input type="date" id="dlTarget" placeholder="Auto: 2 days before deadline"/>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 text-xs text-indigo-300/60 bg-indigo-500/5 rounded-lg px-3 py-2">
+              <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              <span data-en="If no target set, tasks will auto-schedule 2 days before deadline (safety margin)" data-ar="إذا لم يحدد هدف، ستُجدول المهام تلقائياً قبل يومين من الموعد النهائي (هامش أمان)">If no target set, tasks will auto-schedule 2 days before deadline (safety margin)</span>
+            </div>
+            <button class="btn btn-primary w-full" onclick="addDeadlineTask()">
+              <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+              <span data-en="Add Deadline Task" data-ar="إضافة مهمة بموعد نهائي">Add Deadline Task</span>
+            </button>
+          </div>
+
+          <!-- Recurring Form -->
+          <div id="formRecurring" class="glass2 rounded-xl p-4 space-y-3 hidden">
+            <div class="grid grid-cols-2 gap-3">
+              <div class="col-span-2">
+                <label data-en="Task Name" data-ar="اسم المهمة">Task Name</label>
+                <input type="text" id="rcName" placeholder="e.g. Exercise"/>
+              </div>
+              <div>
+                <label data-en="Hours per Session" data-ar="ساعات في الجلسة">Hours per Session</label>
+                <input type="number" id="rcHours" min="0.25" step="0.25" placeholder="1"/>
+              </div>
+              <div>
+                <label data-en="Frequency" data-ar="التكرار">Frequency</label>
+                <select id="rcFreq">
+                  <option value="daily" data-en="Daily" data-ar="يومي">Daily</option>
+                  <option value="weekly" data-en="Weekly" data-ar="أسبوعي">Weekly</option>
+                  <option value="monthly" data-en="Monthly" data-ar="شهري">Monthly</option>
+                </select>
+              </div>
+            </div>
+            <button class="btn btn-primary w-full" onclick="addRecurringTask()">
+              <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+              <span data-en="Add Recurring Task" data-ar="إضافة مهمة متكررة">Add Recurring Task</span>
+            </button>
+          </div>
+
+          <!-- Task List -->
+          <div id="taskListContainer" class="space-y-2 hidden">
+            <div class="divider"></div>
+            <p class="text-xs font-semibold text-indigo-300/60 uppercase tracking-widest" data-en="Registered Tasks" data-ar="المهام المسجلة">Registered Tasks</p>
+            <div id="taskList" class="space-y-2"></div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== SECTION 2: Plan Scope ===== -->
+    <div class="glass rounded-2xl overflow-hidden">
+      <div class="section-header flex items-center gap-3 px-5 py-4" onclick="toggleSection('s2')">
+        <div class="step-badge" id="badge2">2</div>
+        <div class="flex-1">
+          <div class="font-bold text-sm" data-en="Plan Scope" data-ar="نطاق الخطة">Plan Scope</div>
+          <div class="text-xs text-indigo-300/50" data-en="Set planning horizon" data-ar="تحديد أفق التخطيط">Set planning horizon</div>
+        </div>
+        <svg class="chevron w-4 h-4 text-indigo-400/60" id="chevron-s2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+      </div>
+      <div class="section-body" id="s2">
+        <div class="px-5 pb-5 space-y-4">
+          <div class="glass2 rounded-xl p-4 grid grid-cols-2 gap-4">
+            <div>
+              <label data-en="Plan Start Date" data-ar="تاريخ بداية الخطة">Plan Start Date</label>
+              <input type="date" id="scopeStart"/>
+            </div>
+            <div>
+              <label data-en="Plan End Date" data-ar="تاريخ نهاية الخطة">Plan End Date</label>
+              <input type="date" id="scopeEnd"/>
+            </div>
+          </div>
+          <div class="flex gap-2 flex-wrap">
+            <button class="btn btn-secondary text-xs" onclick="setScopePreset(7)" data-en="Next 7 Days" data-ar="7 أيام القادمة">Next 7 Days</button>
+            <button class="btn btn-secondary text-xs" onclick="setScopePreset(14)" data-en="Next 2 Weeks" data-ar="الأسبوعان القادمان">Next 2 Weeks</button>
+            <button class="btn btn-secondary text-xs" onclick="setScopePreset(30)" data-en="Next Month" data-ar="الشهر القادم">Next Month</button>
+          </div>
+          <button class="btn btn-primary" onclick="saveScope()">
+            <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+            <span data-en="Save Scope" data-ar="حفظ النطاق">Save Scope</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== SECTION 3: Time Budgeting ===== -->
+    <div class="glass rounded-2xl overflow-hidden">
+      <div class="section-header flex items-center gap-3 px-5 py-4" onclick="toggleSection('s3')">
+        <div class="step-badge" id="badge3">3</div>
+        <div class="flex-1">
+          <div class="font-bold text-sm" data-en="Time Budgeting" data-ar="ضبط الوقت">Time Budgeting</div>
+          <div class="text-xs text-indigo-300/50" data-en="Define life ranges (sleep, work, etc.)" data-ar="حدد نطاقات الحياة (نوم، عمل...)">Define life ranges (sleep, work, etc.)</div>
+        </div>
+        <svg class="chevron w-4 h-4 text-indigo-400/60" id="chevron-s3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+      </div>
+      <div class="section-body" id="s3">
+        <div class="px-5 pb-5 space-y-4">
+
+          <div id="timeRangeList" class="space-y-2"></div>
+
+          <!-- Add range row -->
+          <div class="glass2 rounded-xl p-4 space-y-3">
+            <p class="text-xs font-semibold text-indigo-300/60 uppercase tracking-widest" data-en="Add Life Range" data-ar="إضافة نطاق زمني">Add Life Range</p>
+            <div class="grid grid-cols-2 gap-3">
+              <div class="col-span-2">
+                <label data-en="Range Name" data-ar="اسم النطاق">Range Name</label>
+                <input type="text" id="rangeName" placeholder="e.g. Sleep"/>
+              </div>
+              <div>
+                <label data-en="From" data-ar="من">From</label>
+                <input type="time" id="rangeFrom"/>
+              </div>
+              <div>
+                <label data-en="To" data-ar="إلى">To</label>
+                <input type="time" id="rangeTo"/>
+              </div>
+            </div>
+            <div class="flex gap-2 flex-wrap">
+              <button class="btn btn-secondary text-xs" onclick="prefillRange('Sleep','23:00','07:00')" data-en="😴 Sleep Preset" data-ar="😴 نموذج النوم">😴 Sleep Preset</button>
+              <button class="btn btn-secondary text-xs" onclick="prefillRange('Work','09:00','17:00')" data-en="💼 Work Preset" data-ar="💼 نموذج العمل">💼 Work Preset</button>
+            </div>
+            <button class="btn btn-primary" onclick="addTimeRange()">
+              <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+              <span data-en="Add Range" data-ar="إضافة نطاق">Add Range</span>
+            </button>
+          </div>
+
+          <!-- Free time summary -->
+          <div class="glass2 rounded-xl p-4" id="freeTimeSummary">
+            <p class="text-xs font-semibold text-indigo-300/60 uppercase tracking-widest mb-2" data-en="Daily Free Time" data-ar="الوقت الحر اليومي">Daily Free Time</p>
+            <div class="text-2xl font-bold text-indigo-300" id="freeTimeHours">--</div>
+            <p class="text-xs text-indigo-400/50 mt-1" data-en="hours available per day after blocking life ranges" data-ar="ساعة متاحة يومياً بعد حجب نطاقات الحياة">hours available per day after blocking life ranges</p>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== SECTION 4: Alert Settings ===== -->
+    <div class="glass rounded-2xl overflow-hidden">
+      <div class="section-header flex items-center gap-3 px-5 py-4" onclick="toggleSection('s4')">
+        <div class="step-badge" id="badge4">4</div>
+        <div class="flex-1">
+          <div class="font-bold text-sm" data-en="Alert Settings" data-ar="إعدادات التنبيهات">Alert Settings</div>
+          <div class="text-xs text-indigo-300/50" data-en="Configure reminders & warnings" data-ar="اضبط التذكيرات والتحذيرات">Configure reminders & warnings</div>
+        </div>
+        <svg class="chevron w-4 h-4 text-indigo-400/60" id="chevron-s4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+      </div>
+      <div class="section-body" id="s4">
+        <div class="px-5 pb-5 space-y-3">
+          <div class="glass2 rounded-xl p-4 space-y-4">
+            <!-- Toggle rows -->
+            <div class="flex items-center justify-between">
+              <div>
+                <div class="text-sm font-semibold" data-en="Task Start Alert" data-ar="تنبيه بداية المهمة">Task Start Alert</div>
+                <div class="text-xs text-indigo-400/50" data-en="Notify when a task slot begins" data-ar="إشعار عند بدء فترة مهمة">Notify when a task slot begins</div>
+              </div>
+              <label class="relative inline-flex items-center cursor-pointer">
+                <input type="checkbox" id="alertStart" class="sr-only peer" onchange="saveAlerts()">
+                <div class="w-10 h-5 bg-indigo-900/60 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-5 after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-indigo-300 after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-indigo-600"></div>
+              </label>
+            </div>
+            <div class="divider"></div>
+            <div class="flex items-center justify-between">
+              <div>
+                <div class="text-sm font-semibold" data-en="Task End Alert" data-ar="تنبيه نهاية المهمة">Task End Alert</div>
+                <div class="text-xs text-indigo-400/50" data-en="Notify when a task slot ends" data-ar="إشعار عند انتهاء فترة مهمة">Notify when a task slot ends</div>
+              </div>
+              <label class="relative inline-flex items-center cursor-pointer">
+                <input type="checkbox" id="alertEnd" class="sr-only peer" onchange="saveAlerts()">
+                <div class="w-10 h-5 bg-indigo-900/60 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-5 after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-indigo-300 after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-indigo-600"></div>
+              </label>
+            </div>
+            <div class="divider"></div>
+            <div class="flex items-center justify-between">
+              <div>
+                <div class="text-sm font-semibold" data-en="🚨 Safety Margin Warning" data-ar="🚨 تحذير هامش الأمان">🚨 Safety Margin Warning</div>
+                <div class="text-xs text-indigo-400/50" data-en="Urgent alert 3 days before any deadline" data-ar="تنبيه عاجل قبل 3 أيام من أي موعد نهائي">Urgent alert 3 days before any deadline</div>
+              </div>
+              <label class="relative inline-flex items-center cursor-pointer">
+                <input type="checkbox" id="alertMargin" class="sr-only peer" onchange="saveAlerts()">
+                <div class="w-10 h-5 bg-indigo-900/60 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-5 after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-indigo-300 after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-indigo-600"></div>
+              </label>
+            </div>
+            <div class="divider"></div>
+            <div class="flex items-center justify-between">
+              <div>
+                <div class="text-sm font-semibold" data-en="☀️ Daily Morning Brief" data-ar="☀️ ملخص الصباح اليومي">☀️ Daily Morning Brief</div>
+                <div class="text-xs text-indigo-400/50" data-en="Dashboard summary of today's tasks" data-ar="ملخص لوحة بيانات مهام اليوم">Dashboard summary of today's tasks</div>
+              </div>
+              <label class="relative inline-flex items-center cursor-pointer">
+                <input type="checkbox" id="alertMorning" class="sr-only peer" onchange="saveAlerts()">
+                <div class="w-10 h-5 bg-indigo-900/60 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-5 after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-indigo-300 after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-indigo-600"></div>
+              </label>
+            </div>
+          </div>
+          <!-- Urgent warnings display -->
+          <div id="urgentWarnings" class="space-y-2"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== SECTION 5: Review & Execute ===== -->
+    <div class="glass rounded-2xl overflow-hidden">
+      <div class="section-header flex items-center gap-3 px-5 py-4" onclick="toggleSection('s5')">
+        <div class="step-badge" id="badge5">5</div>
+        <div class="flex-1">
+          <div class="font-bold text-sm" data-en="Review & Execute" data-ar="المراجعة والتنفيذ">Review & Execute</div>
+          <div class="text-xs text-indigo-300/50" data-en="Generate schedule & track progress" data-ar="توليد الجدول وتتبع التقدم">Generate schedule & track progress</div>
+        </div>
+        <svg class="chevron w-4 h-4 text-indigo-400/60" id="chevron-s5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+      </div>
+      <div class="section-body" id="s5">
+        <div class="px-5 pb-5 space-y-5">
+
+          <!-- Generate button -->
+          <div class="flex flex-wrap gap-3 items-center">
+            <button class="btn btn-primary" id="generateBtn" onclick="generateSchedule()">
+              <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+              <span data-en="Generate Schedule" data-ar="توليد الجدول الزمني">Generate Schedule</span>
+            </button>
+            <button class="btn btn-success hidden" id="executeBtn" onclick="executePlan()">
+              <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+              <span data-en="Execute Plan" data-ar="تنفيذ الخطة">Execute Plan</span>
+            </button>
+            <button class="btn btn-danger hidden" id="resetBtn" onclick="resetPlan()">
+              <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+              <span data-en="Reset" data-ar="إعادة ضبط">Reset</span>
+            </button>
+          </div>
+
+          <!-- Morning Brief (if enabled) -->
+          <div id="morningBrief" class="hidden glass2 rounded-xl p-4 border border-amber-500/20">
+            <div class="flex items-center gap-2 mb-3">
+              <span class="text-lg">☀️</span>
+              <span class="font-bold text-sm text-amber-300" data-en="Today's Morning Brief" data-ar="ملخص صباح اليوم">Today's Morning Brief</span>
+            </div>
+            <div id="morningBriefContent" class="text-sm text-indigo-200/70 space-y-1"></div>
+          </div>
+
+          <!-- Analytics -->
+          <div id="analytics" class="hidden space-y-4">
+            <div class="divider"></div>
+            <p class="text-xs font-semibold text-indigo-300/60 uppercase tracking-widest" data-en="Progress Analytics" data-ar="تحليلات التقدم">Progress Analytics</p>
+            <div class="glass2 rounded-xl p-4 flex items-center gap-6">
+              <!-- Score ring -->
+              <div class="score-ring" id="scoreRing">
+                <span id="scoreVal">0</span>
+              </div>
+              <div class="flex-1 space-y-3">
+                <div>
+                  <div class="flex justify-between text-xs mb-1">
+                    <span class="text-indigo-300/60" data-en="Completion" data-ar="الإنجاز">Completion</span>
+                    <span class="font-bold" id="pctLabel">0%</span>
+                  </div>
+                  <div class="progress-track">
+                    <div class="progress-fill" id="progressFill" style="width:0%"></div>
+                  </div>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                  <div class="text-center">
+                    <div class="text-lg font-bold text-emerald-400" id="statDone">0</div>
+                    <div class="text-[10px] text-indigo-400/50" data-en="Done" data-ar="منجز">Done</div>
+                  </div>
+                  <div class="text-center">
+                    <div class="text-lg font-bold text-indigo-300" id="statPending">0</div>
+                    <div class="text-[10px] text-indigo-400/50" data-en="Pending" data-ar="معلق">Pending</div>
+                  </div>
+                  <div class="text-center">
+                    <div class="text-lg font-bold text-amber-400" id="statScore">A</div>
+                    <div class="text-[10px] text-indigo-400/50" data-en="Grade" data-ar="التقدير">Grade</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Schedule Table -->
+          <div id="scheduleContainer" class="hidden">
+            <div class="divider mb-4"></div>
+            <p class="text-xs font-semibold text-indigo-300/60 uppercase tracking-widest mb-3" data-en="Generated Schedule" data-ar="الجدول الزمني المُولَّد">Generated Schedule</p>
+            <div class="overflow-x-auto rounded-xl border border-indigo-500/15">
+              <table class="schedule-table" id="scheduleTable">
+                <thead>
+                  <tr>
+                    <th data-en="Date" data-ar="التاريخ">Date</th>
+                    <th data-en="Task" data-ar="المهمة">Task</th>
+                    <th data-en="From" data-ar="من">From</th>
+                    <th data-en="To" data-ar="إلى">To</th>
+                    <th data-en="Duration" data-ar="المدة">Duration</th>
+                    <th data-en="Status" data-ar="الحالة">Status</th>
+                    <th data-en="Edit" data-ar="تعديل">Edit</th>
+                  </tr>
+                </thead>
+                <tbody id="scheduleBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+// ========== STATE ==========
+let lang = 'en';
+let tasks = [];
+let timeRanges = [];
+let scope = { start: '', end: '' };
+let alerts = { start: false, end: false, margin: true, morning: false };
+let schedule = [];
+let planLocked = false;
+let taskStatus = {}; // slotId -> bool
+let editingSlot = null;
+let taskMode = 'deadline';
+
+// ========== INIT ==========
+function init() {
+  tasks = JSON.parse(localStorage.getItem('stp_tasks') || '[]');
+  timeRanges = JSON.parse(localStorage.getItem('stp_ranges') || '[]');
+  scope = JSON.parse(localStorage.getItem('stp_scope') || '{"start":"","end":""}');
+  alerts = JSON.parse(localStorage.getItem('stp_alerts') || '{"start":false,"end":false,"margin":true,"morning":false}');
+  schedule = JSON.parse(localStorage.getItem('stp_schedule') || '[]');
+  planLocked = JSON.parse(localStorage.getItem('stp_locked') || 'false');
+  taskStatus = JSON.parse(localStorage.getItem('stp_status') || '{}');
+
+  // Set today as default dates
+  const today = toDateStr(new Date());
+  document.getElementById('dlStart').value = today;
+  document.getElementById('scopeStart').value = scope.start || today;
+  document.getElementById('scopeEnd').value = scope.end || '';
+
+  document.getElementById('alertStart').checked = alerts.start;
+  document.getElementById('alertEnd').checked = alerts.end;
+  document.getElementById('alertMargin').checked = alerts.margin;
+  document.getElementById('alertMorning').checked = alerts.morning;
+
+  renderTaskList();
+  renderTimeRanges();
+  renderFreeTime();
+  if (schedule.length > 0) renderSchedule();
+  if (planLocked) {
+    showAnalytics();
+    document.getElementById('executeBtn').classList.add('hidden');
+    document.getElementById('resetBtn').classList.remove('hidden');
+  } else if (schedule.length > 0) {
+    document.getElementById('executeBtn').classList.remove('hidden');
+  }
+  checkUrgentWarnings();
+  if (alerts.morning && schedule.length > 0) showMorningBrief();
+  applyLang();
+  openSection('s1');
+}
+
+// ========== LANGUAGE ==========
+function toggleLang() {
+  lang = lang === 'en' ? 'ar' : 'en';
+  applyLang();
+}
+function applyLang() {
+  const html = document.documentElement;
+  if (lang === 'ar') {
+    html.setAttribute('dir', 'rtl');
+    html.setAttribute('lang', 'ar');
+    document.body.classList.add('ar');
+    document.getElementById('langToggle').textContent = 'English';
+  } else {
+    html.setAttribute('dir', 'ltr');
+    html.setAttribute('lang', 'en');
+    document.body.classList.remove('ar');
+    document.getElementById('langToggle').textContent = 'العربية';
+  }
+  document.querySelectorAll('[data-en]').forEach(el => {
+    el.textContent = lang === 'ar' ? (el.getAttribute('data-ar') || el.getAttribute('data-en')) : el.getAttribute('data-en');
+  });
+  // Re-render dynamic content
+  renderTaskList();
+  renderTimeRanges();
+  renderSchedule();
+  renderFreeTime();
+  checkUrgentWarnings();
+}
+
+// ========== SECTIONS ==========
+function toggleSection(id) {
+  const body = document.getElementById(id);
+  const chevron = document.getElementById('chevron-' + id);
+  const isOpen = body.classList.contains('open');
+  body.classList.toggle('open', !isOpen);
+  chevron.classList.toggle('open', !isOpen);
+}
+function openSection(id) {
+  const body = document.getElementById(id);
+  const chevron = document.getElementById('chevron-' + id);
+  body.classList.add('open');
+  chevron.classList.add('open');
+}
+
+// ========== TASK MODE ==========
+function switchTaskMode(mode) {
+  taskMode = mode;
+  document.getElementById('formDeadline').classList.toggle('hidden', mode !== 'deadline');
+  document.getElementById('formRecurring').classList.toggle('hidden', mode !== 'recurring');
+  document.getElementById('btnDeadline').className = 'btn text-xs ' + (mode === 'deadline' ? 'btn-primary' : 'btn-secondary');
+  document.getElementById('btnRecurring').className = 'btn text-xs ' + (mode === 'recurring' ? 'btn-primary' : 'btn-secondary');
+}
+
+// ========== ADD TASKS ==========
+function addDeadlineTask() {
+  const name = document.getElementById('dlName').value.trim();
+  const hours = parseFloat(document.getElementById('dlHours').value);
+  const start = document.getElementById('dlStart').value;
+  const deadline = document.getElementById('dlDeadline').value;
+  const target = document.getElementById('dlTarget').value;
+
+  if (!name || !hours || !start || !deadline) { showToast(lang === 'ar' ? 'يرجى تعبئة جميع الحقول المطلوبة' : 'Please fill all required fields', 'error'); return; }
+  if (new Date(start) > new Date(deadline)) { showToast(lang === 'ar' ? 'تاريخ البداية يجب أن يكون قبل الموعد النهائي' : 'Start date must be before deadline', 'error'); return; }
+
+  const effectiveTarget = target || offsetDate(deadline, -2);
+
+  tasks.push({ id: Date.now(), type: 'deadline', name, hours, start, deadline, target: effectiveTarget });
+  saveTasks();
+  renderTaskList();
+  document.getElementById('dlName').value = '';
+  document.getElementById('dlHours').value = '';
+  document.getElementById('dlDeadline').value = '';
+  document.getElementById('dlTarget').value = '';
+  showToast(lang === 'ar' ? 'تمت إضافة المهمة' : 'Task added!', 'success');
+  markBadge(1);
+}
+function addRecurringTask() {
+  const name = document.getElementById('rcName').value.trim();
+  const hours = parseFloat(document.getElementById('rcHours').value);
+  const freq = document.getElementById('rcFreq').value;
+  if (!name || !hours) { showToast(lang === 'ar' ? 'يرجى تعبئة جميع الحقول' : 'Fill all fields', 'error'); return; }
+  tasks.push({ id: Date.now(), type: 'recurring', name, hours, freq });
+  saveTasks();
+  renderTaskList();
+  document.getElementById('rcName').value = '';
+  document.getElementById('rcHours').value = '';
+  showToast(lang === 'ar' ? 'تمت إضافة المهمة المتكررة' : 'Recurring task added!', 'success');
+  markBadge(1);
+}
+function deleteTask(id) {
+  tasks = tasks.filter(t => t.id !== id);
+  saveTasks();
+  renderTaskList();
+}
+function saveTasks() { localStorage.setItem('stp_tasks', JSON.stringify(tasks)); }
+
+function renderTaskList() {
+  const container = document.getElementById('taskListContainer');
+  const list = document.getElementById('taskList');
+  if (tasks.length === 0) { container.classList.add('hidden'); return; }
+  container.classList.remove('hidden');
+  list.innerHTML = tasks.map(t => {
+    const typeLabel = t.type === 'deadline'
+      ? `<span class="chip chip-blue">${lang === 'ar' ? 'موعد نهائي' : 'Deadline'}</span>`
+      : `<span class="chip chip-orange">${lang === 'ar' ? 'متكررة' : 'Recurring'}</span>`;
+    const detail = t.type === 'deadline'
+      ? `<span class="text-indigo-400/50">${t.hours}h · ${t.start} → ${t.deadline}</span>`
+      : `<span class="text-indigo-400/50">${t.hours}h/${lang === 'ar' ? freqAr(t.freq) : t.freq}</span>`;
+    return `<div class="glass2 rounded-lg px-3 py-2 flex items-center gap-2 fade-in">
+      ${typeLabel}
+      <span class="text-sm font-semibold flex-1 truncate">${t.name}</span>
+      ${detail}
+      <button class="btn btn-danger p-1.5 text-xs" onclick="deleteTask(${t.id})">
+        <svg width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+      </button>
+    </div>`;
+  }).join('');
+}
+function freqAr(f) { return f === 'daily' ? 'يومي' : f === 'weekly' ? 'أسبوعي' : 'شهري'; }
+
+// ========== SCOPE ==========
+function setScopePreset(days) {
+  const s = new Date();
+  const e = new Date();
+  e.setDate(e.getDate() + days);
+  document.getElementById('scopeStart').value = toDateStr(s);
+  document.getElementById('scopeEnd').value = toDateStr(e);
+}
+function saveScope() {
+  scope.start = document.getElementById('scopeStart').value;
+  scope.end = document.getElementById('scopeEnd').value;
+  if (!scope.start || !scope.end) { showToast(lang === 'ar' ? 'حدد تواريخ الخطة' : 'Set scope dates', 'error'); return; }
+  localStorage.setItem('stp_scope', JSON.stringify(scope));
+  showToast(lang === 'ar' ? 'تم حفظ نطاق الخطة' : 'Scope saved!', 'success');
+  markBadge(2);
+}
+
+// ========== TIME RANGES ==========
+function prefillRange(name, from, to) {
+  document.getElementById('rangeName').value = name;
+  document.getElementById('rangeFrom').value = from;
+  document.getElementById('rangeTo').value = to;
+}
+function addTimeRange() {
+  const name = document.getElementById('rangeName').value.trim();
+  const from = document.getElementById('rangeFrom').value;
+  const to = document.getElementById('rangeTo').value;
+  if (!name || !from || !to) { showToast(lang === 'ar' ? 'أدخل اسم ووقت النطاق' : 'Enter name and times', 'error'); return; }
+  timeRanges.push({ id: Date.now(), name, from, to });
+  localStorage.setItem('stp_ranges', JSON.stringify(timeRanges));
+  renderTimeRanges();
+  renderFreeTime();
+  document.getElementById('rangeName').value = '';
+  document.getElementById('rangeFrom').value = '';
+  document.getElementById('rangeTo').value = '';
+  showToast(lang === 'ar' ? 'تمت إضافة النطاق' : 'Range added!', 'success');
+  markBadge(3);
+}
+function deleteRange(id) {
+  timeRanges = timeRanges.filter(r => r.id !== id);
+  localStorage.setItem('stp_ranges', JSON.stringify(timeRanges));
+  renderTimeRanges();
+  renderFreeTime();
+}
+function renderTimeRanges() {
+  const list = document.getElementById('timeRangeList');
+  if (timeRanges.length === 0) { list.innerHTML = ''; return; }
+  list.innerHTML = timeRanges.map(r => `
+    <div class="glass2 rounded-lg px-3 py-2 flex items-center gap-3">
+      <span class="text-sm font-semibold flex-1">${r.name}</span>
+      <span class="chip chip-blue text-xs">${r.from} → ${r.to}</span>
+      <button class="btn btn-danger p-1.5 text-xs" onclick="deleteRange(${r.id})">
+        <svg width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>`).join('');
+}
+function renderFreeTime() {
+  const el = document.getElementById('freeTimeHours');
+  const blocked = calcBlockedMinutes();
+  const free = Math.max(0, (24 * 60 - blocked) / 60);
+  el.textContent = free.toFixed(1);
+}
+function calcBlockedMinutes() {
+  let total = 0;
+  for (const r of timeRanges) {
+    const fromM = timeToMin(r.from);
+    let toM = timeToMin(r.to);
+    if (toM <= fromM) toM += 24 * 60; // overnight
+    total += toM - fromM;
+  }
+  return Math.min(total, 24 * 60);
+}
+
+// ========== ALERTS ==========
+function saveAlerts() {
+  alerts.start = document.getElementById('alertStart').checked;
+  alerts.end = document.getElementById('alertEnd').checked;
+  alerts.margin = document.getElementById('alertMargin').checked;
+  alerts.morning = document.getElementById('alertMorning').checked;
+  localStorage.setItem('stp_alerts', JSON.stringify(alerts));
+  markBadge(4);
+}
+function checkUrgentWarnings() {
+  const container = document.getElementById('urgentWarnings');
+  if (!alerts.margin) { container.innerHTML = ''; return; }
+  const today = new Date(); today.setHours(0,0,0,0);
+  const urgent = tasks.filter(t => {
+    if (t.type !== 'deadline') return false;
+    const dl = new Date(t.deadline); dl.setHours(0,0,0,0);
+    const diff = (dl - today) / 86400000;
+    return diff >= 0 && diff <= 3;
+  });
+  if (urgent.length === 0) { container.innerHTML = ''; return; }
+  container.innerHTML = urgent.map(t => {
+    const dl = new Date(t.deadline); dl.setHours(0,0,0,0);
+    const diff = Math.round((dl - today) / 86400000);
+    return `<div class="glass2 rounded-lg px-4 py-3 border border-red-500/30 flex items-start gap-2">
+      <span class="text-red-400 text-lg flex-shrink-0">🚨</span>
+      <div>
+        <div class="text-sm font-bold text-red-300">${t.name}</div>
+        <div class="text-xs text-red-400/70">${lang === 'ar' ? `الموعد النهائي خلال ${diff} أيام` : `Deadline in ${diff} day${diff !== 1 ? 's' : ''}`}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ========== SCHEDULER ==========
+function generateSchedule() {
+  if (!scope.start || !scope.end) { showToast(lang === 'ar' ? 'حدد نطاق الخطة أولاً' : 'Set plan scope first', 'error'); openSection('s2'); return; }
+  if (tasks.length === 0) { showToast(lang === 'ar' ? 'أضف مهام أولاً' : 'Add tasks first', 'error'); openSection('s1'); return; }
+
+  schedule = [];
+  const startDate = new Date(scope.start + 'T00:00:00');
+  const endDate = new Date(scope.end + 'T23:59:59');
+
+  // Separate tasks
+  const deadlineTasks = tasks.filter(t => t.type === 'deadline').map(t => ({
+    ...t,
+    remainingHours: t.hours,
+    effectiveDeadline: new Date(t.target + 'T23:59:59')
+  }));
+  const recurringTasks = tasks.filter(t => t.type === 'recurring');
+
+  // Build free slots per day
+  const days = [];
+  let d = new Date(startDate);
+  while (d <= endDate) {
+    days.push(new Date(d));
+    d.setDate(d.getDate() + 1);
+  }
+
+  // Sort deadline tasks by effective deadline
+  deadlineTasks.sort((a, b) => a.effectiveDeadline - b.effectiveDeadline);
+
+  for (const day of days) {
+    const dateStr = toDateStr(day);
+    const freeSlots = getFreeSlots(day);
+
+    // First pass: deadline tasks
+    for (const slot of freeSlots) {
+      let slotStart = slot.start;
+      const slotEnd = slot.end;
+
+      for (const dt of deadlineTasks) {
+        if (dt.remainingHours <= 0) continue;
+        const taskStart = new Date(dt.start + 'T00:00:00');
+        if (day < taskStart) continue;
+        if (day > dt.effectiveDeadline) continue;
+
+        const available = (slotEnd - slotStart) / 60000 - 15; // minus buffer
+        if (available <= 0) continue;
+        const allocateH = Math.min(dt.remainingHours, available / 60);
+        if (allocateH <= 0) continue;
+
+        const endTime = new Date(slotStart.getTime() + allocateH * 3600000);
+        schedule.push({
+          id: `${dt.id}_${dateStr}_${slotStart.getTime()}`,
+          date: dateStr,
+          taskId: dt.id,
+          taskName: dt.name,
+          from: toTimeStr(slotStart),
+          to: toTimeStr(endTime),
+          durationH: allocateH,
+          type: 'deadline',
+          deadline: dt.deadline
+        });
+        dt.remainingHours -= allocateH;
+        slotStart = new Date(endTime.getTime() + 15 * 60000); // 15-min buffer
+      }
+    }
+
+    // Second pass: recurring tasks
+    for (const slot of freeSlots) {
+      let slotStart = slot.start;
+      const slotEnd = slot.end;
+
+      for (const rt of recurringTasks) {
+        if (!shouldScheduleRecurring(rt, day)) continue;
+        const available = (slotEnd - slotStart) / 60000 - 15;
+        if (available < rt.hours * 60) continue;
+
+        const endTime = new Date(slotStart.getTime() + rt.hours * 3600000);
+        // Check no overlap with existing
+        const existsInSlot = schedule.some(s => s.date === dateStr && s.taskId === rt.id && s.from === toTimeStr(slotStart));
+        if (!existsInSlot) {
+          schedule.push({
+            id: `${rt.id}_${dateStr}_${slotStart.getTime()}`,
+            date: dateStr,
+            taskId: rt.id,
+            taskName: rt.name,
+            from: toTimeStr(slotStart),
+            to: toTimeStr(endTime),
+            durationH: rt.hours,
+            type: 'recurring',
+            freq: rt.freq
+          });
+          slotStart = new Date(endTime.getTime() + 15 * 60000);
+        }
+      }
+    }
+  }
+
+  localStorage.setItem('stp_schedule', JSON.stringify(schedule));
+  renderSchedule();
+  document.getElementById('scheduleContainer').classList.remove('hidden');
+  document.getElementById('executeBtn').classList.remove('hidden');
+  planLocked = false;
+  localStorage.setItem('stp_locked', 'false');
+  showToast(lang === 'ar' ? `تم توليد ${schedule.length} فترة في الجدول` : `Generated ${schedule.length} schedule slots`, 'success');
+  openSection('s5');
+}
+
+function getFreeSlots(day) {
+  const dateStr = toDateStr(day);
+  const slots = [];
+  const blocked = [];
+
+  for (const r of timeRanges) {
+    let from = parseTimeOnDate(dateStr, r.from);
+    let to = parseTimeOnDate(dateStr, r.to);
+    if (to <= from) to = new Date(to.getTime() + 24 * 3600000);
+    blocked.push({ from, to });
+  }
+  blocked.sort((a, b) => a.from - b.from);
+
+  let cursor = parseTimeOnDate(dateStr, '00:00');
+  const dayEnd = parseTimeOnDate(dateStr, '23:59');
+
+  for (const b of blocked) {
+    if (cursor < b.from) {
+      slots.push({ start: new Date(cursor), end: new Date(Math.min(b.from, dayEnd)) });
+    }
+    if (b.to > cursor) cursor = new Date(b.to);
+    if (cursor >= dayEnd) break;
+  }
+  if (cursor < dayEnd) slots.push({ start: new Date(cursor), end: dayEnd });
+
+  return slots.filter(s => (s.end - s.start) > 30 * 60000);
+}
+
+function shouldScheduleRecurring(task, day) {
+  const dow = day.getDay();
+  if (task.freq === 'daily') return true;
+  if (task.freq === 'weekly') return dow === 1; // Monday
+  if (task.freq === 'monthly') return day.getDate() === 1;
+  return false;
+}
+
+// ========== RENDER SCHEDULE ==========
+function renderSchedule() {
+  const body = document.getElementById('scheduleBody');
+  if (schedule.length === 0) { body.innerHTML = ''; return; }
+
+  const today = toDateStr(new Date());
+  body.innerHTML = schedule.map(slot => {
+    const done = taskStatus[slot.id] || false;
+    const isUrgent = slot.deadline && daysUntil(slot.deadline) <= 3;
+    const durationText = formatDuration(slot.durationH);
+    const typeChip = slot.type === 'deadline'
+      ? `<span class="chip chip-blue">${lang === 'ar' ? 'موعد نهائي' : 'Deadline'}</span>`
+      : `<span class="chip chip-orange">${lang === 'ar' ? 'متكررة' : 'Recurring'}</span>`;
+    const dateDisplay = slot.date === today ? `<span class="chip chip-green">${lang === 'ar' ? 'اليوم' : 'Today'}</span>` : `<span class="text-indigo-300/60 text-xs">${slot.date}</span>`;
+    const checkbox = planLocked
+      ? `<input type="checkbox" ${done ? 'checked' : ''} onchange="toggleStatus('${slot.id}', this.checked)">`
+      : `<span class="chip chip-blue text-xs">${lang === 'ar' ? 'بانتظار التنفيذ' : 'Pending'}</span>`;
+    const editBtn = `<button class="btn btn-secondary p-1.5" onclick="openEdit('${slot.id}')">
+      <svg width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+    </button>`;
+    return `<tr class="${done ? 'completed' : ''} ${isUrgent ? 'urgent-row' : ''}" id="row_${slot.id}">
+      <td>${dateDisplay}</td>
+      <td><div class="flex items-center gap-1.5 flex-wrap">${typeChip}<span class="font-semibold text-xs">${slot.taskName}</span></div></td>
+      <td><span class="font-mono text-xs text-indigo-300">${slot.from}</span></td>
+      <td><span class="font-mono text-xs text-indigo-300">${slot.to}</span></td>
+      <td><span class="text-xs">${durationText}</span></td>
+      <td>${checkbox}</td>
+      <td>${editBtn}</td>
+    </tr>`;
+  }).join('');
+  updateHeaderStats();
+}
+
+// ========== EXECUTE ==========
+function executePlan() {
+  planLocked = true;
+  localStorage.setItem('stp_locked', 'true');
+  document.getElementById('executeBtn').classList.add('hidden');
+  document.getElementById('resetBtn').classList.remove('hidden');
+  showAnalytics();
+  renderSchedule();
+  if (alerts.morning) showMorningBrief();
+  showToast(lang === 'ar' ? '🚀 تم تنشيط الخطة! ابدأ التحقق من المهام' : '🚀 Plan activated! Start checking tasks', 'success');
+}
+function resetPlan() {
+  if (!confirm(lang === 'ar' ? 'هل تريد إعادة ضبط الخطة؟' : 'Reset the plan?')) return;
+  schedule = [];
+  taskStatus = {};
+  planLocked = false;
+  localStorage.setItem('stp_schedule', '[]');
+  localStorage.setItem('stp_status', '{}');
+  localStorage.setItem('stp_locked', 'false');
+  document.getElementById('scheduleContainer').classList.add('hidden');
+  document.getElementById('analytics').classList.add('hidden');
+  document.getElementById('executeBtn').classList.add('hidden');
+  document.getElementById('resetBtn').classList.add('hidden');
+  document.getElementById('morningBrief').classList.add('hidden');
+  renderSchedule();
+  showToast(lang === 'ar' ? 'تمت إعادة الضبط' : 'Plan reset', 'success');
+}
+
+function toggleStatus(id, checked) {
+  taskStatus[id] = checked;
+  localStorage.setItem('stp_status', JSON.stringify(taskStatus));
+  const row = document.getElementById('row_' + id);
+  if (row) row.classList.toggle('completed', checked);
+  updateAnalytics();
+  updateHeaderStats();
+}
+
+function showAnalytics() {
+  document.getElementById('analytics').classList.remove('hidden');
+  updateAnalytics();
+}
+function updateAnalytics() {
+  const total = schedule.length;
+  const done = schedule.filter(s => taskStatus[s.id]).length;
+  const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+  document.getElementById('progressFill').style.width = pct + '%';
+  document.getElementById('pctLabel').textContent = pct + '%';
+  document.getElementById('statDone').textContent = done;
+  document.getElementById('statPending').textContent = total - done;
+  const grade = pct >= 90 ? 'A+' : pct >= 80 ? 'A' : pct >= 70 ? 'B' : pct >= 60 ? 'C' : pct >= 40 ? 'D' : 'F';
+  document.getElementById('statScore').textContent = grade;
+  document.getElementById('scoreVal').textContent = pct;
+  const ring = document.getElementById('scoreRing');
+  ring.style.background = `conic-gradient(#6366f1 ${pct * 3.6}deg, rgba(99,102,241,0.12) 0deg)`;
+}
+function updateHeaderStats() {
+  const total = schedule.length;
+  if (total === 0) return;
+  const done = schedule.filter(s => taskStatus[s.id]).length;
+  document.getElementById('hdrTaskCount').classList.remove('hidden');
+  document.getElementById('hdrProgress').classList.remove('hidden');
+  document.getElementById('hdrTaskCountNum').textContent = total;
+  document.getElementById('hdrProgressPct').textContent = Math.round((done / total) * 100) + '%';
+}
+
+// ========== MORNING BRIEF ==========
+function showMorningBrief() {
+  if (!alerts.morning || schedule.length === 0) return;
+  const today = toDateStr(new Date());
+  const todaySlots = schedule.filter(s => s.date === today);
+  if (todaySlots.length === 0) return;
+  document.getElementById('morningBrief').classList.remove('hidden');
+  const content = document.getElementById('morningBriefContent');
+  content.innerHTML = todaySlots.map(s =>
+    `<div class="flex items-center gap-2">
+      <span class="w-2 h-2 rounded-full bg-indigo-400 flex-shrink-0"></span>
+      <span>${s.taskName}</span>
+      <span class="text-indigo-400/50 ms-auto font-mono text-xs">${s.from} – ${s.to}</span>
+    </div>`
+  ).join('');
+}
+
+// ========== EDIT MODAL ==========
+function openEdit(slotId) {
+  const slot = schedule.find(s => s.id === slotId);
+  if (!slot) return;
+  editingSlot = slotId;
+  document.getElementById('editModalTitle').textContent = lang === 'ar' ? `تعديل: ${slot.taskName}` : `Edit: ${slot.taskName}`;
+  document.getElementById('editModalFields').innerHTML = `
+    <div><label>${lang === 'ar' ? 'من' : 'From'}</label><input type="time" id="eFrom" value="${slot.from}"/></div>
+    <div><label>${lang === 'ar' ? 'إلى' : 'To'}</label><input type="time" id="eTo" value="${slot.to}"/></div>
+  `;
+  document.getElementById('editSaveBtn').textContent = lang === 'ar' ? 'حفظ' : 'Save';
+  document.getElementById('editModal').classList.add('open');
+}
+function closeEditModal() {
+  document.getElementById('editModal').classList.remove('open');
+  editingSlot = null;
+}
+function saveEdit() {
+  const slot = schedule.find(s => s.id === editingSlot);
+  if (!slot) { closeEditModal(); return; }
+  const from = document.getElementById('eFrom').value;
+  const to = document.getElementById('eTo').value;
+  if (!from || !to) return;
+  slot.from = from;
+  slot.to = to;
+  // Recalc duration
+  const fM = timeToMin(from), tM = timeToMin(to);
+  slot.durationH = Math.max(0, (tM - fM) / 60);
+  localStorage.setItem('stp_schedule', JSON.stringify(schedule));
+  renderSchedule();
+  closeEditModal();
+  showToast(lang === 'ar' ? 'تم التعديل' : 'Slot updated', 'success');
+}
+
+// ========== BADGE ==========
+function markBadge(n) {
+  const b = document.getElementById('badge' + n);
+  if (b) b.classList.add('done');
+}
+
+// ========== TOAST ==========
+function showToast(msg, type = 'info') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.borderColor = type === 'error' ? 'rgba(239,68,68,0.3)' : type === 'success' ? 'rgba(16,185,129,0.3)' : 'var(--border)';
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+// ========== UTILS ==========
+function toDateStr(d) {
+  return d.toISOString().split('T')[0];
+}
+function toTimeStr(d) {
+  return d.toTimeString().slice(0, 5);
+}
+function parseTimeOnDate(dateStr, timeStr) {
+  return new Date(`${dateStr}T${timeStr}:00`);
+}
+function timeToMin(t) {
+  const [h, m] = t.split(':').map(Number);
+  return h * 60 + m;
+}
+function offsetDate(dateStr, days) {
+  const d = new Date(dateStr + 'T00:00:00');
+  d.setDate(d.getDate() + days);
+  return toDateStr(d);
+}
+function daysUntil(dateStr) {
+  const today = new Date(); today.setHours(0,0,0,0);
+  const target = new Date(dateStr + 'T00:00:00');
+  return Math.round((target - today) / 86400000);
+}
+function formatDuration(h) {
+  const hrs = Math.floor(h);
+  const mins = Math.round((h - hrs) * 60);
+  if (hrs === 0) return `${mins}m`;
+  if (mins === 0) return `${hrs}h`;
+  return `${hrs}h ${mins}m`;
+}
+
+// Close modal on backdrop click
+document.getElementById('editModal').addEventListener('click', function(e) {
+  if (e.target === this) closeEditModal();
+});
+
+init();
+</script>
+</html>
